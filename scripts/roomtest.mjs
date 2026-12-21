@@ -87,5 +87,24 @@ r.seats[0].assist = true; r.autoForSeat = null; r.autoDeadline = null;
 r.autoAct(); if (r._timer) { clearTimeout(r._timer); r._timer = null; }
 ok(r.hands[0].length === 1, 'autoAct spielt bei Assist sofort');
 
+// --- Abwerfen: nur 1 Karte -> keine Frage; Auto-Abwerfen-Einstellung ---
+r = fresh();
+r.phase = 'playing'; r.trump = 'H'; r.mit = false; r.turnSeat = 0;
+r.hands = [['9C', 'TD'], ['AH'], ['KH'], ['QH']];
+ok(r.stateFor('h1').canMuck === true, 'canMuck: 2 wertlose Karten -> Frage');
+r.hands[0] = ['9C']; // nur 1 Karte
+ok(r.stateFor('h1').canMuck === false, 'canMuck: nur 1 Karte -> KEINE Frage');
+r.hands[0] = ['9C', 'TD'];
+// Auto-Abwerfen per Lobby-Einstellung (nur Host)
+r.handle('bot-1', { type: 'setAutoMuck', value: true });
+ok(r.autoMuck === false, 'setAutoMuck: nur Host darf (Bot abgelehnt)');
+r.handle('h1', { type: 'setAutoMuck', value: true });
+ok(r.autoMuck === true, 'setAutoMuck: Host aktiviert Auto-Abwerfen');
+ok(r.stateFor('h1').canMuck === false, 'canMuck: bei Auto-Abwerfen keine Frage');
+ok(r.stateFor('h1').autoMuck === true, 'autoMuck im State sichtbar');
+// Auto-Auslöser: beim Zug mit wertlosen Karten wird muck automatisch gesetzt
+r.currentTrick = []; r.scheduleAuto(); if (r._timer) { clearTimeout(r._timer); r._timer = null; }
+ok(r.seats[0].muck === true, 'Auto-Abwerfen setzt muck automatisch beim Zug');
+
 console.log(`\n${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

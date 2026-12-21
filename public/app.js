@@ -231,6 +231,11 @@ function renderLobby(s) {
   });
   $('lpDesc').textContent = descs[level];
 
+  // Auto-Abwerfen (nur Host kann umstellen)
+  $('autoMuckBox').checked = !!s.autoMuck;
+  $('autoMuckBox').disabled = !s.isHost;
+  $('autoMuckRow').classList.toggle('disabled', !s.isHost);
+
   $('hostControls').classList.toggle('hidden', !s.isHost);
   $('waitHost').classList.toggle('hidden', s.isHost);
   updateShareButtons();
@@ -539,6 +544,11 @@ function bindEvents() {
   $('levelPicker').addEventListener('click', e => {
     const b = e.target.closest('.lp-btn');
     if (b && !b.disabled) send({ type: 'setLevel', level: b.dataset.level });
+  });
+
+  // Auto-Abwerfen umschalten (nur Host)
+  $('autoMuckBox').addEventListener('change', e => {
+    if (!e.target.disabled) send({ type: 'setAutoMuck', value: e.target.checked });
   });
 
   // Trumpf bestimmen

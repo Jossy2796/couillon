@@ -31,6 +31,7 @@ export class Room {
     this.log = [];
     this.config = { ...CONFIG };
     this.botLevel = 'medium'; // 'easy' | 'medium' | 'hard'
+    this.autoMuck = false;    // Lobby-Einstellung: wertlose Karten automatisch abwerfen
 
     // Rundenzustand
     this.dealerSeat = 0;
@@ -181,6 +182,9 @@ export class Room {
       case 'assist': this.setAssist(playerId, !!msg.value); break;
       case 'resume': this.resumeControl(playerId); break;
       case 'muck': this.playerMuck(playerId); break;
+      case 'setAutoMuck':
+        if (this.isHost(playerId)) { this.autoMuck = !!msg.value; this.emit(); this.scheduleAuto(); }
+        break;
       case 'continue': if (this.phase === 'roundEnd') this.nextRound(); break;
       case 'rematch': if (this.isHost(playerId) && this.phase === 'matchEnd') this.startMatch(); break;
       default: break;
@@ -210,12 +214,19 @@ export class Room {
     this.scheduleAuto();
   }
 
-  // Restliche (wertlose) Karten abwerfen: Bot spielt sie bis Rundenende zügig aus.
+  // Nur noch wertlose Karten (kein Trumpf, keine Punkte) UND mindestens 2 Stück.
+  // Bei nur 1 Karte macht "Abwerfen" keinen Sinn -> keine Frage, einfach spielen.
+  handAllWorthless(seat) {
+    const h = this.hands[seat];
+    return h.length >= 2 && h.every(c => !isTrump(c, this.trump, this.mit) && pointsOf(c) === 0);
+  }
+
+  // Restliche (wertlose) Karten abwerfen: Bot spielt sie bis Rundenende zügig aus,
+  // der Spieler schaut nur noch zu.
   playerMuck(playerId) {
     const seat = this.seatOf(playerId);
     if (seat < 0 || this.phase !== 'playing' || !this.seats[seat] || this.seats[seat].isBot) return;
-    const hand = this.hands[seat];
-    if (!hand.length || !hand.every(c => !isTrump(c, this.trump, this.mit) && pointsOf(c) === 0)) return;
+    if (!this.handAllWorthless(seat)) return;
     this.seats[seat].muck = true;
     this.logMsg(`${this.seatName(seat)} wirft die restlichen (wertlosen) Karten ab.`);
     this.emit();
@@ -512,6 +523,11 @@ export class Room {
     const seat = this.turnSeat;
     const occ = this.seats[seat];
     if (!occ) return;
+    // Auto-Abwerfen (Lobby-Einstellung): hat der Mensch nur noch wertlose Karten (>=2),
+    // ohne Frage automatisch abwerfen -> Bot spielt sie aus, Spieler schaut zu.
+    if (this.phase === 'playing' && this.autoMuck && !occ.isBot && !occ.muck && this.handAllWorthless(seat)) {
+      occ.muck = true;
+    }
     if (occ.isBot) { this._timer = setTimeout(() => this.autoAct(), BOT_DELAY); return; }
     if (this.isFullAuto(seat)) {
       // Nur wenn der Spieler es SELBST aktiviert hat: "Bot spielt für mich" (assist) oder Abwerfen (muck).
@@ -599,6 +615,7 @@ export class Room {
       you,
       isHost: playerId === this.hostId,
       botLevel: this.botLevel,
+      autoMuck: this.autoMuck,
       players: this.playersPublic(),
       handCounts: this.hands.map(h => h.length),
       dealerSeat: this.dealerSeat,
@@ -622,10 +639,10 @@ export class Room {
         ? Math.max(0, this.autoDeadline - Date.now()) : null,
       canTrump: this.phase === 'trump' && you === this.turnSeat,
       canMit: this.phase === 'mit' && you === this.qsHolder,
-      // Abwerfen anbieten, wenn nur noch wertlose Nicht-Trumpf-Karten in der Hand sind.
+      // Abwerfen anbieten, wenn nur noch wertlose Karten (>=2) in der Hand sind.
+      // Bei nur 1 Karte oder wenn Auto-Abwerfen an ist, kommt KEINE Frage.
       canMuck: this.phase === 'playing' && you >= 0 && this.seats[you] && !this.seats[you].isBot
-        && !this.seats[you].muck && this.hands[you].length > 0
-        && this.hands[you].every(c => !isTrump(c, this.trump, this.mit) && pointsOf(c) === 0),
+        && !this.seats[you].muck && !this.autoMuck && this.handAllWorthless(you),
       canKontra: this.phase === 'kontra' && you >= 0 && teamOf(you) === this.kontraTurn && !this.kontraPassed.has(you),
       kontraPassed: this.phase === 'kontra' && you >= 0 && this.kontraPassed.has(you),
       kontraLabel: this.phase === 'kontra' ? (this.kontraTurn === this.mitTeam ? 'Re' : 'Klopfen') : null,

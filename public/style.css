@@ -115,6 +115,12 @@ input::placeholder { color: rgba(255,255,255,.4); }
 .lp-btn:disabled { cursor: default; }
 .lp-btn:not(:disabled):active { transform: scale(.95); }
 .lp-desc { font-size: 12px; opacity: .75; margin: 9px 0 0; min-height: 16px; }
+.toggle-row {
+  display: flex; align-items: center; gap: 10px; justify-content: center;
+  margin: 16px 0 2px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.toggle-row input { width: 20px; height: 20px; accent-color: var(--gold); flex-shrink: 0; }
+.toggle-row.disabled { opacity: .55; cursor: default; }
 .host-controls { text-align: center; }
 .hint { font-size: 13px; opacity: .7; text-align: center; margin: 10px 0 0; }
 
